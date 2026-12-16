@@ -74,6 +74,22 @@
       line-height: 24px;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
     }
+    /* 底圖切換（phbus 同款收合式圖層選單）＋比例尺 */
+    .leaflet-control-layers {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 14px;
+    }
+    .leaflet-control-layers-expanded { padding: 8px 10px; }
+    .leaflet-control-layers label { margin: 4px 0; }
+    .leaflet-control-scale-line {
+      background: rgba(15, 23, 42, 0.75);
+      color: #e2e8f0;
+      border-color: #94a3b8;
+      font-size: 11px;
+    }
   </style>
 </head>
 <body>
@@ -97,8 +113,50 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   // 1. 初始化地圖
-  const map = L.map('map', { center: [23.588, 119.602], zoom: 14, zoomControl: false });
-  L.tileLayer('https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+  // 底圖（比照 phbus.leohubs.online：新版 EMAP5 預設 + 正射影像可切換，圖資／比例更清楚）
+  const NLSC_WMTS = 'https://wmts.nlsc.gov.tw/wmts';
+  const MAP_BASES = {
+    emap5: {
+      label: '通用電子地圖（清晰版）',
+      url: NLSC_WMTS + '/EMAP5/default/GoogleMapsCompatible/{z}/{y}/{x}',
+      opts: {
+        maxZoom: 20, maxNativeZoom: 20,
+        attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">內政部國土測繪中心</a>'
+      }
+    },
+    photo: {
+      label: '正射影像（衛星）',
+      url: NLSC_WMTS + '/PHOTO_MIX/default/GoogleMapsCompatible/{z}/{y}/{x}',
+      opts: {
+        maxZoom: 20, maxNativeZoom: 20,
+        attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">內政部國土測繪中心</a>'
+      }
+    },
+    emap: {
+      label: '通用電子地圖（舊版）',
+      url: NLSC_WMTS + '/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}',
+      opts: {
+        maxZoom: 20, maxNativeZoom: 19,
+        attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">內政部國土測繪中心</a>'
+      }
+    }
+  };
+  const baseLayers = {};
+  Object.keys(MAP_BASES).forEach(k => { baseLayers[MAP_BASES[k].label] = L.tileLayer(MAP_BASES[k].url, MAP_BASES[k].opts); });
+
+  const map = L.map('map', { center: [23.588, 119.602], zoom: 14, zoomControl: false, maxZoom: 20 });
+  let savedBaseKey = 'emap5';
+  try {
+    const saved = localStorage.getItem('shieldMapBase');
+    if (saved && MAP_BASES[saved]) savedBaseKey = saved;
+  } catch (e) {}
+  baseLayers[MAP_BASES[savedBaseKey].label].addTo(map);
+  L.control.layers(baseLayers, null, { position: 'topright', collapsed: true }).addTo(map);
+  L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+  map.on('baselayerchange', function (e) {
+    const key = Object.keys(MAP_BASES).find(k => MAP_BASES[k].label === e.name);
+    if (key) { try { localStorage.setItem('shieldMapBase', key); } catch (err) {} }
+  });
 
   // 2. 原始點位資料（與你提供的 32 處相同）
   const rawCameraData = [
